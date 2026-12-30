@@ -1,0 +1,60 @@
+EVIDENCE - MANUAL REVIEW (trước khi sửa)
+Ngày: 2026-12-30
+Ứng dụng: http://127.0.0.1:5190/
+API: http://127.0.0.1:5191/
+DB_PATH: /tmp/ex07-review-bookings.db (DB tạm)
+
+Thiết lập:
+- Node v23.7.0 (đạt engines >=22.13.0)
+- npm ci: thành công
+- npm test: 27 passed, 0 failed
+- npm run build: thành công
+- GET /api/health: {"ok":true}
+
+Thao tác và kết quả:
+1. Mở "Lịch của tôi": có 2 lịch seed ở trạng thái "Đã đặt".
+2. Chọn bộ lọc "Đã đặt", bấm "Hủy lịch" của "Họp nhóm tuần", xác nhận.
+   - UI ngay sau thao tác vẫn liệt kê "Họp nhóm tuần" là "Đã đặt".
+   - GET /api/bookings?owner=Nam trả lịch id=1 với status="cancelled".
+3. Chọn "Đã hủy":
+   - Thẻ "Họp nhóm tuần" hiện trạng thái "Đã hủy" nhưng có nút "Xóa".
+   - Sau khi tải lại trang, lịch vẫn còn ở trạng thái "Đã hủy" và nút "Xóa" vẫn hiện.
+4. Chọn lại "Đã đặt": lịch chưa hủy "Demo cho khách" hiện đúng.
+5. Hủy "Demo cho khách" khi vẫn lọc "Đã đặt":
+   - Thẻ vẫn còn ngay sau hủy do danh sách lọc chưa được tính lại.
+   - Chọn "Đã hủy" thì hai thẻ đã hủy hiện.
+   - Chọn "Đã đặt" khi không còn lịch nào khớp: có 0 thẻ, không có thông báo trạng thái rỗng.
+
+Phân biệt kiểm thử:
+- Các kết quả trên là trước khi sửa.
+- Kiểm thử sau khi sửa sẽ được bổ sung ở phần cuối tệp.
+
+EVIDENCE - VERIFICATION AFTER FIX
+Node: v23.7.0
+
+Commands:
+$ npm test
+ℹ tests 28
+ℹ pass 28
+ℹ fail 0
+
+$ npm run build
+✓ built in 402ms
+
+API regression:
+- Test "does not delete a booking through DELETE and keeps the record": pass.
+- DELETE /api/bookings/:id returns 404; GET afterwards still returns the booking with status "booked".
+
+Web retest on fresh temporary DB:
+1. Lọc "Đã đặt", hủy "Họp nhóm tuần", đợi hộp xác nhận đóng:
+   - Thẻ vừa hủy biến mất ngay; chỉ còn thẻ "Demo cho khách" đang đặt.
+2. Lọc "Đã hủy":
+   - "Họp nhóm tuần" xuất hiện với nhãn "Đã hủy"; không có nút "Xóa".
+3. Tải lại trang:
+   - Lịch đầu vẫn ở trạng thái "Đã hủy"; lịch thứ hai vẫn "Đã đặt".
+4. Hủy lịch thứ hai:
+   - Khi lọc "Đã đặt", hiện "Không có lịch nào phù hợp với bộ lọc."
+   - Khi lọc "Đã hủy", cả hai thẻ còn lại, đều không có nút "Xóa".
+5. Tạo lịch quá hạn trên DB tạm, thử hủy khi đang lọc "Đã đặt":
+   - API trả 409; giao diện báo "Không thể hủy lịch đã bắt đầu hoặc đã qua".
+   - Thẻ vẫn ở trạng thái "Đã đặt" sau khi đóng hộp xác nhận.
